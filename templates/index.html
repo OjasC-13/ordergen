@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ORDERGEN — Stateful Order-ID Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-badge" aria-hidden="true">ORD</span>
+        <div>
+          <h1>ORDERGEN</h1>
+          <p class="subtitle">Order-ID Generator with Controlled State &middot; Flask + Python Generators</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="header-status-pill" class="status-pill pill-ready" aria-live="polite">Ready (Unprimed)</span>
+        <button type="button" id="theme-toggle" class="btn btn-theme" aria-label="Toggle dark or light theme">
+          Dark Mode
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabbar" aria-label="Application Sections">
+    <div class="container tabbar-inner" role="tablist">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="playground">
+        1. Generator Playground
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="squares">
+        2. Squares Comparison
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="tests">
+        3. Test Cases
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="concepts">
+        4. Concepts / Answers
+      </button>
+    </div>
+  </nav>
+
+  <main class="container main-content">
+    <div id="feedback-banner" class="banner hidden" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: GENERATOR PLAYGROUND -->
+    <section id="tab-playground" class="tab-panel active" role="tabpanel">
+      <div class="playground-grid">
+        <div class="stack">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Configure Generator</h2>
+                <p class="muted">Set year, starting number, and finance audit-reserved numbers.</p>
+              </div>
+              <button type="button" id="btn-task1-preset" class="btn btn-ghost btn-sm">
+                Task 1 Preset
+              </button>
+            </div>
+
+            <form id="init-form" class="form-grid" novalidate>
+              <div class="field">
+                <label for="input-year">Year (4 digits)</label>
+                <input id="input-year" name="year" type="text" inputmode="numeric" value="2026" placeholder="2026" />
+              </div>
+              <div class="field">
+                <label for="input-start">Starting Number (&ge; 1)</label>
+                <input id="input-start" name="start" type="text" inputmode="numeric" value="1" placeholder="1" />
+              </div>
+              <div class="field field-full">
+                <label for="input-reserved">Reserved Numbers (comma-separated)</label>
+                <input id="input-reserved" name="reserved" type="text" value="3, 4, 9" placeholder="e.g. 3, 4, 9" />
+              </div>
+              <div class="field field-full btn-group">
+                <button type="submit" class="btn btn-primary">Initialize Generator</button>
+                <button type="button" id="btn-run-task1" class="btn btn-secondary">Run Task 1 Demo (Loop + islice)</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card">
+            <h2>Generate &amp; Reset State</h2>
+            <p class="muted">Every button invokes the live Python generator stored in your server session.</p>
+
+            <div class="control-section">
+              <h3>Pull Order IDs</h3>
+              <div class="btn-group">
+                <button type="button" id="btn-next" class="btn btn-outline">Next ID</button>
+                <button type="button" id="btn-loop" class="btn btn-outline">Generate 10 (loop)</button>
+                <button type="button" id="btn-islice" class="btn btn-outline">Generate 5 (islice)</button>
+              </div>
+            </div>
+
+            <form id="send-form" class="control-section" novalidate>
+              <label for="input-send">Reset counter to... (calls <code>gen.send()</code>)</label>
+              <div class="inline-row">
+                <input id="input-send" type="number" min="1" max="99999" value="1" placeholder="e.g. 1 or 50" />
+                <button type="submit" class="btn btn-accent">Reset via send()</button>
+              </div>
+              <p class="hint">
+                If you call <code>send()</code> before starting the generator, the server auto-primes it with
+                <code>next()</code> first and shows a friendly note.
+              </p>
+            </form>
+          </article>
+        </div>
+
+        <div class="stack">
+          <article class="card">
+            <div class="card-header">
+              <h2>Generator State Panel</h2>
+              <span id="state-config-badge" class="mono-pill">year=2026 | start=1</span>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi">
+                <span class="kpi-label">Current Counter</span>
+                <span class="kpi-value mono" id="state-counter">1</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Last ID</span>
+                <span class="kpi-value mono" id="state-last-id">&mdash;</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-label">Total Generated</span>
+                <span class="kpi-value" id="state-total">0</span>
+              </div>
+            </div>
+
+            <div class="chips-block">
+              <span class="chips-label">Reserved Audit Numbers:</span>
+              <div id="state-reserved" class="chips-wrap"></div>
+            </div>
+            <div class="chips-block">
+              <span class="chips-label">Skipped Numbers:</span>
+              <div id="state-skipped" class="chips-wrap"></div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Generated Order IDs</h2>
+                <p class="muted" id="ids-subtitle">Live sequence from your active generator</p>
+              </div>
+              <div class="btn-group">
+                <button type="button" id="btn-copy-ids" class="btn btn-outline btn-sm">Copy IDs</button>
+                <button type="button" id="btn-download-csv" class="btn btn-outline btn-sm">Download CSV</button>
+              </div>
+            </div>
+            <ol id="generated-list" class="id-list"></ol>
+          </article>
+        </div>
+      </div>
+
+      <article id="task1-summary-card" class="card hidden mt-lg">
+        <div class="card-header">
+          <h2>Task 1 Recorded Output (year=2026, start=1, reserved={3, 4, 9})</h2>
+          <button type="button" id="btn-close-task1" class="btn btn-ghost btn-sm">Hide</button>
+        </div>
+        <div id="task1-summary-body" class="task1-grid"></div>
+      </article>
+    </section>
+
+    <!-- TAB 2: SQUARES COMPARISON -->
+    <section id="tab-squares" class="tab-panel" role="tabpanel" hidden>
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Task 2: Generator Expression vs. List Comprehension</h2>
+            <p class="muted">Compare outputs, <code>sys.getsizeof()</code> memory usage, and lazy vs. eager evaluation.</p>
+          </div>
+          <div class="inline-row compact">
+            <label for="squares-limit" class="sr-only">Upper limit N</label>
+            <select id="squares-limit">
+              <option value="10" selected>N = 10 (Task 2)</option>
+              <option value="1000">N = 1,000</option>
+              <option value="100000">N = 100,000</option>
+            </select>
+            <button type="button" id="btn-compare-squares" class="btn btn-primary">Run Comparison</button>
+          </div>
+        </div>
+
+        <div id="squares-grid" class="two-col"></div>
+        <div id="squares-explanation" class="callout mt-md"></div>
+      </article>
+    </section>
+
+    <!-- TAB 3: TEST CASES -->
+    <section id="tab-tests" class="tab-panel" role="tabpanel" hidden>
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2>Task 3: Test Case Runner (Typical, Boundary &amp; Invalid)</h2>
+            <p class="muted">Executes live test cases against <code>order_id_generator</code> and records every output.</p>
+          </div>
+          <button type="button" id="btn-run-tests" class="btn btn-primary">Run All Test Cases</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Test Case</th>
+                <th>Category</th>
+                <th>Inputs</th>
+                <th>Recorded Output</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tests-tbody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- TAB 4: CONCEPTS / ANSWERS -->
+    <section id="tab-concepts" class="tab-panel" role="tabpanel" hidden>
+      <div class="stack">
+        <article class="card">
+          <h2>Q1. How does <code>send()</code> work, and why must the generator be started before sending a value?</h2>
+          <p>
+            In Python, <code>yield</code> works in two directions: it pauses the function and sends a value out to the
+            caller, and when resumed with <code>gen.send(v)</code>, the paused <code>yield</code> expression itself
+            evaluates to <code>v</code>. In <code>order_id_generator</code>, the line
+            <code>value = yield order_id</code> assigns <code>v</code> to <code>value</code>, so the counter jumps to
+            <code>v</code> and immediately yields the next valid order ID.
+          </p>
+          <p>
+            <strong>Why it must be started first:</strong> When you first create a generator object, Python pauses it
+            <em>before</em> the first line of the function body—it has not reached any <code>yield</code> statement yet.
+            Since no <code>yield</code> is waiting to receive a value, calling <code>gen.send(50)</code> on a
+            brand-new generator raises <code>TypeError: can't send non-None value to a just-started generator</code>.
+            Calling <code>next(gen)</code> or <code>gen.send(None)</code> primes the generator up to its first
+            <code>yield</code> so subsequent <code>send(v)</code> calls work.
+          </p>
+        </article>
+
+        <article class="card">
+          <h2>Q2. How would you persist the counter between program runs?</h2>
+          <ul class="bullet-list">
+            <li>
+              <strong>JSON State File with Atomic Writes:</strong> Save a JSON file such as
+              <code>{"year": 2026, "last_counter": 13, "reserved": [3, 4, 9]}</code> whenever an ID is issued or reset.
+              Write to a temporary file first and swap it with <code>os.replace()</code> so a crash never corrupts the file.
+            </li>
+            <li>
+              <strong>SQLite or Redis Database:</strong> Store <code>year</code> and <code>last_counter</code> in a
+              lightweight SQLite table (or Redis key) updated inside a transaction so state survives server restarts.
+            </li>
+            <li>
+              <strong>Restoring on Startup:</strong> Read the saved <code>year</code> and <code>last_counter</code>. If
+              the current calendar year matches, pass <code>start = last_counter + 1</code> to
+              <code>order_id_generator()</code>; if a new year has started, restart with <code>start = 1</code>.
+            </li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h2>Q3. Main limitations of this solution and real-world improvements</h2>
+          <div class="two-col">
+            <div>
+              <h3>Main Limitations</h3>
+              <ul class="bullet-list">
+                <li><strong>In-memory state:</strong> Restarting the Flask server resets all active generators and risks repeating IDs.</li>
+                <li><strong>Single-process &amp; not multi-worker safe:</strong> Python generators live in one process memory space and cannot be shared across multiple Gunicorn workers or servers.</li>
+                <li><strong>5-digit ceiling (99,999):</strong> High-volume stores exceeding 99,999 orders per year hit the cap and stop.</li>
+                <li><strong>Static reserved set &amp; manual year:</strong> Mid-year audit additions and New Year rollovers require re-initializing the generator.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Real-World Improvements</h3>
+              <ul class="bullet-list">
+                <li>Use a database <code>SEQUENCE</code> or row-level locks (<code>SELECT ... FOR UPDATE</code>) for safe multi-worker concurrency.</li>
+                <li>Load the finance reserved numbers dynamically from a database table.</li>
+                <li>Check the current year automatically on each request to handle January 1 rollover.</li>
+                <li>Add structured audit logging, persistent storage, and comprehensive automated unit tests.</li>
+              </ul>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>ORDERGEN &middot; Case Study 107 (Python Generators, <code>send()</code>, <code>itertools</code>)</span>
+      <span>Flask Backend + Vanilla JS Frontend</span>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
