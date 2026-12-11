@@ -125,6 +125,14 @@ def api_send():
         return jsonify({"ok": False, "error": str(exc), "state": controller.snapshot()}), 400
 
 
+@app.route("/api/reset", methods=["POST"])
+def api_reset():
+    """Clear session history and re-initialize a fresh generator."""
+    controller = _get_session_controller()
+    state = controller.reset()
+    return jsonify({"ok": True, "state": state})
+
+
 @app.route("/api/demos/task1", methods=["GET"])
 def api_demo_task1():
     """Return Task 1 demonstration output (loop + islice + send reset)."""
