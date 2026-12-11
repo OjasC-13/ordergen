@@ -6,6 +6,7 @@ Responsibility:
 """
 
 import os
+import socket
 import threading
 import uuid
 from typing import Dict
@@ -149,6 +150,37 @@ def api_demo_tests():
     return jsonify({"ok": True, "cases": run_test_cases_demo()})
 
 
+def _is_port_available(host: str, port: int) -> bool:
+    """Return True if ``host:port`` can be bound locally."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        try:
+            sock.bind((host, port))
+            return True
+        except OSError:
+            return False
+
+
+def _resolve_port(host: str = "127.0.0.1") -> int:
+    """Use ``PORT`` if set; otherwise choose 5000 or an available fallback port.
+
+    macOS Control Center (AirPlay Receiver) commonly occupies port 5000, so
+    falling back to 5050+ prevents ``Address already in use`` startup failures.
+    """
+    raw_port = os.environ.get("PORT")
+    if raw_port is not None:
+        return int(raw_port)
+
+    for candidate in (5000, *range(5050, 5061)):
+        if _is_port_available(host, candidate):
+            return candidate
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind((host, 0))
+        return int(sock.getsockname()[1])
+
+
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "5000"))
-    app.run(host="127.0.0.1", port=port, debug=False)
+    host = "127.0.0.1"
+    port = _resolve_port(host)
+    print(f"Starting ORDERGEN at http://{host}:{port}", flush=True)
+    app.run(host=host, port=port, debug=False)
