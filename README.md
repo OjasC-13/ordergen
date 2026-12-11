@@ -84,6 +84,7 @@ Open **http://127.0.0.1:5000** in your browser.
 | `POST` | `/api/loop` | Pulls `count` IDs (default `10`) using a `for` loop |
 | `POST` | `/api/islice` | Pulls `count` IDs (default `5`) using `itertools.islice` |
 | `POST` | `/api/send` | Resets counter via `gen.send(value)` (auto-primes if needed) |
+| `POST` | `/api/reset` | Clears generated IDs/skipped history and re-initializes the generator |
 | `GET` | `/api/demos/task1` | Runs Task 1 (`loop`, `islice`, and `send(1)`) |
 | `GET` | `/api/demos/squares?limit=10` | Compares squares generator expression vs. list comprehension |
 | `GET` | `/api/demos/tests` | Executes Typical, Boundary, and Invalid test cases |

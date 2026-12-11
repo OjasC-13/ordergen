@@ -180,6 +180,7 @@
   document.getElementById("btn-next").addEventListener("click", () => runAction("/api/next"));
   document.getElementById("btn-loop").addEventListener("click", () => runAction("/api/loop", { count: 10 }));
   document.getElementById("btn-islice").addEventListener("click", () => runAction("/api/islice", { count: 5 }));
+  document.getElementById("btn-reset-session").addEventListener("click", () => runAction("/api/reset"));
 
   document.getElementById("send-form").addEventListener("submit", (e) => {
     e.preventDefault();

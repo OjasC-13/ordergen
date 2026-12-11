@@ -440,6 +440,17 @@ select:focus {
   color: var(--text-muted);
 }
 
+.btn-danger-outline {
+  background: transparent;
+  border-color: var(--error-border);
+  color: var(--error-text);
+}
+
+.btn-danger-outline:hover {
+  background: var(--error-bg);
+  border-color: var(--error-text);
+}
+
 .btn-theme {
   min-height: 34px;
   padding: 0.35rem 0.75rem;

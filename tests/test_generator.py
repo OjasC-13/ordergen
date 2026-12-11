@@ -138,6 +138,30 @@ class TestDemosAndSession:
         assert snap["last_id"] == "ORD-2026-00025"
         assert "auto-primed" in snap["note"].lower()
 
+    def test_session_reset_clears_history_and_reinitializes(self) -> None:
+        session = StatefulOrderSession()
+        session.initialize(year=2027, start=99997, reserved={99998})
+        session.generate_batch(count=5, method="loop")
+        assert session.exhausted is True
+        assert session.generated_ids == ["ORD-2027-99997", "ORD-2027-99999"]
+        assert session.skipped_numbers == [99998]
+
+        snap = session.reset()
+        assert snap["year"] == 2027
+        assert snap["start"] == 99997
+        assert snap["reserved"] == [99998]
+        assert snap["primed"] is False
+        assert snap["exhausted"] is False
+        assert snap["current_counter"] == 99997
+        assert snap["last_id"] is None
+        assert snap["total_generated"] == 0
+        assert snap["generated_ids"] == []
+        assert snap["skipped_numbers"] == []
+        assert "reset" in snap["note"].lower()
+
+        next_snap = session.next_one()
+        assert next_snap["last_id"] == "ORD-2027-99997"
+
 
 class TestFlaskAPI:
     """End-to-end Flask test client tests verifying stateful endpoints and UI."""
@@ -148,6 +172,7 @@ class TestFlaskAPI:
         home = client.get("/")
         assert home.status_code == 200
         assert b"ORDERGEN" in home.data
+        assert b"btn-reset-session" in home.data
 
         # Initialize Task 1 generator
         res = client.post("/api/init", json={"year": "2026", "start": "1", "reserved": "3, 4, 9"})
@@ -169,6 +194,26 @@ class TestFlaskAPI:
         res = client.post("/api/islice", json={"count": 5})
         assert res.status_code == 200
         assert res.get_json()["state"]["total_generated"] == 16
+
+        # Reset session clears generated history and restores fresh generator
+        res = client.post("/api/reset", json={})
+        assert res.status_code == 200
+        reset_state = res.get_json()["state"]
+        assert reset_state["year"] == 2026
+        assert reset_state["start"] == 1
+        assert reset_state["reserved"] == [3, 4, 9]
+        assert reset_state["primed"] is False
+        assert reset_state["exhausted"] is False
+        assert reset_state["current_counter"] == 1
+        assert reset_state["last_id"] is None
+        assert reset_state["total_generated"] == 0
+        assert reset_state["generated_ids"] == []
+        assert reset_state["skipped_numbers"] == []
+
+        # Fresh generator yields from start=1 again
+        res = client.post("/api/next", json={})
+        assert res.status_code == 200
+        assert res.get_json()["state"]["last_id"] == "ORD-2026-00001"
 
     def test_invalid_api_inputs_return_400(self) -> None:
         client = app.test_client()

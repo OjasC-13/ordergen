@@ -144,6 +144,27 @@ class StatefulOrderSession:
         self.last_note: Optional[str] = None
         self.initialize(year=2026, start=1, reserved={3, 4, 9})
 
+    def _reset_locked(
+        self,
+        year: int,
+        start: int,
+        reserved: Set[int],
+        note: str,
+    ) -> Dict[str, Any]:
+        """Replace the active generator and clear accumulated session history."""
+        self._gen = order_id_generator(year, start, reserved)
+        self.year = year
+        self.start = start
+        self.reserved = reserved
+        self.primed = False
+        self.exhausted = False
+        self.current_counter = start
+        self.last_id = None
+        self.generated_ids = []
+        self.skipped_numbers = []
+        self.last_note = note
+        return self._snapshot_locked()
+
     def initialize(
         self,
         year: Any,
@@ -153,21 +174,30 @@ class StatefulOrderSession:
         """Create and store a fresh unprimed ``order_id_generator``."""
         with self._lock:
             valid_year, valid_start, reserved_set = validate_generator_inputs(year, start, reserved)
-            self._gen = order_id_generator(valid_year, valid_start, reserved_set)
-            self.year = valid_year
-            self.start = valid_start
-            self.reserved = reserved_set
-            self.primed = False
-            self.exhausted = False
-            self.current_counter = valid_start
-            self.last_id = None
-            self.generated_ids = []
-            self.skipped_numbers = []
-            self.last_note = (
-                f"Initialized generator(year={valid_year}, start={valid_start}, "
-                f"reserved={sorted(reserved_set)}). Waiting for first next() to prime."
+            return self._reset_locked(
+                year=valid_year,
+                start=valid_start,
+                reserved=reserved_set,
+                note=(
+                    f"Initialized generator(year={valid_year}, start={valid_start}, "
+                    f"reserved={sorted(reserved_set)}). Waiting for first next() to prime."
+                ),
             )
-            return self._snapshot_locked()
+
+    def reset(self) -> Dict[str, Any]:
+        """Clear generated state and re-initialize a fresh generator with current settings."""
+        with self._lock:
+            reserved_copy = set(self.reserved)
+            return self._reset_locked(
+                year=self.year,
+                start=self.start,
+                reserved=reserved_copy,
+                note=(
+                    f"Session reset: cleared generated IDs and skipped numbers. "
+                    f"Fresh generator(year={self.year}, start={self.start}, "
+                    f"reserved={sorted(reserved_copy)}) is ready."
+                ),
+            )
 
     def _record_yielded_ids(self, ids: List[str], expected_start: Optional[int] = None) -> None:
         """Update counter, last_id, generated list, and skipped reserved numbers."""
